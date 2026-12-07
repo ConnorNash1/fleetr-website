@@ -2168,9 +2168,10 @@ function DealershipsPage() {
 function checkinWalkthrough() {
   // The pickup as the check-in app (customer/index.html in fleetr-customer)
   // runs it, in its PICKUP_SCREENS order, with its own headings, buttons and
-  // lines. Your insurance is left out: it shows only when a company requires
-  // renters' own insurance, in place of Protection.
-  const SCREENS = 9;
+  // lines. Your insurance is left out: it shows only when a company asks for
+  // renters' own insurance and the renter declines Protection. Save a card
+  // is the required kind, as for a rental the renter pays: no Not now.
+  const SCREENS = 10;
   const el = (cls, ...kids) => h("div", { class: cls }, ...kids);
   const field = (label, value) => [h("span", { class: "ca-label" }, label), el("ca-input", value)];
   const btn = (text, cls = "ca-btn-primary") => el("ca-btn " + cls, text);
@@ -2192,9 +2193,13 @@ function checkinWalkthrough() {
   // The charges, worked out as the app works them out: the days at the daily
   // rate, the protection accepted, each tax on the subtotal, to the cent.
   const money = (n) => `$${n.toFixed(2)}`;
-  const DAYS = 3, RATE = 89, CDW = 29.99;
+  const DAYS = 3, RATE = 89, CDW = 29.99, DEPOSIT = 250;
   const rental = RATE * DAYS, cover = CDW * DAYS, subtotal = rental + cover;
   const hst = Math.round(subtotal * 15) / 100;
+  // The card hold, as the card step works it out: the total plus the deposit.
+  const total = Math.round((subtotal + hst) * 100) / 100, held = total + DEPOSIT;
+  // The card step and the hold write whole dollars without cents, as the app does.
+  const dollars = (n) => Number.isInteger(n) ? `$${n}` : money(n);
   const cgroup = (rows, heading) => el("ca-cgroup", heading && el("ca-cgroup-head", heading),
     ...rows.map(([label, value, bold]) => el("ca-crow" + (bold ? " ca-crow-total" : ""), h("span", null, label), h("span", null, value))));
 
@@ -2252,9 +2257,18 @@ function checkinWalkthrough() {
       choice("Supplemental liability", "$16.99 per day", null, 1),
       el("ca-spacer"),
       btn("Continue"))],
+    ["Save a card", el("ca-screen",
+      ...top(8),
+      h("h4", null, "Save a card for your rental"),
+      h("p", { class: "ca-lead" }, `We'll hold ${dollars(held)} at pickup (${dollars(total)} estimate + ${dollars(DEPOSIT)} deposit). You won't be charged now. The final total, estimated at ${dollars(total)}, is charged when you return the car.`),
+      ...field("Card number", "4242 4242 4242 4242"),
+      el("ca-pair", el("ca-pair-cell", ...field("Expiration date", "08 / 29")), el("ca-pair-cell", ...field("Security code", "123"))),
+      h("p", { class: "ca-note" }, "Your card details go straight to Stripe, the payments company. The rental company never sees your full number."),
+      el("ca-spacer"),
+      btn("Save card"))],
     // Taller than the phone, as in the app: it scrolls through to Confirm.
     ["Sign the agreement", el("ca-screen ca-long",
-      progress(8),
+      progress(9),
       el("ca-scrollbox", el("ca-scroll",
         el("ca-back", "Back"),
         h("h4", null, "Review and sign"),
@@ -2268,7 +2282,11 @@ function checkinWalkthrough() {
           cgroup([[`${DAYS} days × $${RATE}`, money(rental)]]),
           cgroup([[`Collision damage waiver (${DAYS} days × ${money(CDW)})`, money(cover)]], "Additional charges"),
           cgroup([["Subtotal", money(subtotal)], ["HST 15%", money(hst)]]),
-          cgroup([["Total", money(subtotal + hst), true]])),
+          cgroup([["Total", money(total), true]])),
+        el("ca-pcard",
+          el("ca-pcard-name", "Card hold"),
+          cgroup([["Estimated total", dollars(total)], ["Damage deposit", dollars(DEPOSIT)], ["Amount held", dollars(held), true]]),
+          h("p", { class: "ca-hold-note" }, "You won't be charged now. The final total is charged when you return the car, and the rest of the hold is released.")),
         el("ca-pcard ca-fold", h("b", null, "Rental agreement")),
         (() => {
           const t = document.createElement("template");
@@ -2277,7 +2295,7 @@ function checkinWalkthrough() {
         })(),
         btn("Confirm"))))],
     ["Ready to go", el("ca-screen ca-done",
-      progress(9),
+      progress(10),
       el("ca-spacer"),
       doneTick(),
       h("h4", null, "You're good to go"),
@@ -2288,7 +2306,7 @@ function checkinWalkthrough() {
   ];
   // How long each screen stays up before its button is tapped. Review and
   // sign has time to scroll through to Confirm.
-  const holds = [2600, 2000, 2200, 2200, 2600, 2400, 2600, 7200, 3200];
+  const holds = [2600, 2000, 2200, 2200, 2600, 2400, 2600, 3400, 7200, 3200];
 
   const track = el("ca-track", ...screens.map(([, s]) => s));
   const caption = h("p", { class: "cs-caption", "aria-live": "polite" });
