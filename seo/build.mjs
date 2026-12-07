@@ -24,14 +24,24 @@ const ver = (f) => crypto.createHash("sha256").update(fs.readFileSync(path.join(
 // it is approved.
 const NAV = [["/#/", "Rent a Vehicle"], ["https://app.fleetr.ai", "Check in"], ["/#/rental-companies", "For Rental Companies"], ["/#/dealerships", "For Dealerships"]];
 // The city pages are unpublished for now (Nov 23): not built, not in the
-// sitemap and not linked. Their content stays in content.mjs.
-export const UNPUBLISHED = (p) => p.group === "city" || p.path === "/car-rental/";
+// sitemap and not linked. Their content stays in content.mjs. St. John's is
+// back (Dec 7): it was indexed while the city pages were live and 404'd once
+// they came down, so it is built and in the sitemap again, linked from nowhere
+// else yet. The other cities and the /car-rental/ hub stay unpublished.
+const LIVE_CITIES = new Set(["/car-rental/st-johns/"]);
+export const UNPUBLISHED = (p) => (p.group === "city" && !LIVE_CITIES.has(p.path)) || p.path === "/car-rental/";
 const PUBLISHED = PAGES.filter((p) => !UNPUBLISHED(p));
+const HIDDEN = new Set(PAGES.filter(UNPUBLISHED).map((p) => p.path));
 // A link to an unpublished city page, as plain words; a sentence that only
-// points to the city pages is left out.
+// points to the city pages is left out. A card linking to one is left out, and
+// so is a band left with no cards (a live city's "Other cities").
 const unlinkCities = (html) => html
   .replace(/ ?See the city pages for (<a href="\/car-rental\/[^"]*">[^<]*<\/a>(, | and )?)+\./g, "")
-  .replace(/<a href="\/car-rental\/[^"]*">([^<]*)<\/a>/g, "$1");
+  .replace(/<a href="\/car-rental\/[^"]*">([^<]*)<\/a>/g, "$1")
+  .replace(/<a class="card" href="([^"]*)">.*?<\/a>/g, (m, h) => (HIDDEN.has(h) ? "" : m))
+  .replace(/<section class="band"><div class="wrap"><h2>[^<]*<\/h2><div class="grid-3"><\/div><\/div><\/section>/g, "");
+// Breadcrumbs skip unpublished pages (a live city's "Car rental" hub).
+const liveCrumbs = (page) => page.crumbs && page.crumbs.filter(([h]) => !HIDDEN.has(h));
 const FOOT = (pages) => [
   ["Rent a car", [["/", "Search fleetr.ai"]]],
   ["For rental companies", pages.filter((p) => p.group === "operator").map((p) => [p.path, p.navLabel])],
@@ -99,13 +109,13 @@ const demoDialog = `<dialog class="demo-dialog" id="demo" aria-labelledby="demo-
 
 function crumbs(page) {
   if (!page.crumbs) return "";
-  return `<nav aria-label="Breadcrumb"><ol class="crumbs">${page.crumbs.map(([h, l], i, a) => i === a.length - 1
+  return `<nav aria-label="Breadcrumb"><ol class="crumbs">${liveCrumbs(page).map(([h, l], i, a) => i === a.length - 1
     ? `<li><span aria-current="page">${esc(l)}</span></li>` : `<li><a href="${h}">${esc(l)}</a></li>`).join("")}</ol></nav>`;
 }
 
 function schemaFor(page) {
   const graph = [ORG];
-  if (page.crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: page.crumbs.map(([h, l], i) => ({ "@type": "ListItem", position: i + 1, name: l, item: url(h) })) });
+  if (page.crumbs) graph.push({ "@type": "BreadcrumbList", itemListElement: liveCrumbs(page).map(([h, l], i) => ({ "@type": "ListItem", position: i + 1, name: l, item: url(h) })) });
   if (page.group === "operator" || page.path === "/rental-companies/") graph.push({
     "@type": "SoftwareApplication", name: "fleetr", applicationCategory: "BusinessApplication", operatingSystem: "Web, iOS, Android",
     description: page.description, url: url(page.path), publisher: { "@id": `${SITE}/#org` },
@@ -179,6 +189,48 @@ export function render(page, pages) {
 `;
 }
 
+// The not-found page (Dec 7). GitHub Pages (fleetr.ai) and Cloudflare Pages
+// (staging) both serve /404.html for a path with no file. Every link and asset
+// is absolute, since it answers at any depth. Not in the sitemap, not indexed.
+export function notFound(pages) {
+  const page = { navActive: "/" };
+  return `<!DOCTYPE html>
+<html lang="en-CA">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Page not found | fleetr</title>
+  <meta name="description" content="This page isn't on fleetr.ai. Search for a rental car from local companies instead.">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/favicon.ico" sizes="48x48">
+  <link rel="icon" type="image/svg+xml" href="/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
+  <meta name="theme-color" content="#F9F9F7">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400..700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/assets/site.css?v=${ver("assets/site.css")}">
+</head>
+<body>
+  <a class="sr-only" href="#main">Skip to the content</a>
+  ${header(page)}
+  <main id="main">
+    <section class="hero"><div class="wrap">
+      <span class="kicker">Page not found</span>
+      <h1>We couldn't find that page.</h1>
+      <p class="lead">The link may be old or mistyped. You can still search for a car from local rental companies, see real availability for your dates and book in minutes.</p>
+      <div class="actions">
+        <a class="btn btn-primary" href="/#/">Search for a car</a>
+        <a class="btn btn-line" href="/">Go to the home page</a>
+      </div>
+    </div></section>
+  </main>
+  ${footer(pages)}
+</body>
+</html>
+`;
+}
+
 export function build() {
   const written = [];
   for (const page of PUBLISHED) {
@@ -187,6 +239,7 @@ export function build() {
     fs.writeFileSync(file, render(page, PUBLISHED));
     written.push(page.path);
   }
+  fs.writeFileSync(path.join(ROOT, "404.html"), notFound(PUBLISHED));
   const today = "2026-11-17";
   const all = ["/", ...PUBLISHED.map((p) => p.path)];
   fs.writeFileSync(path.join(ROOT, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>

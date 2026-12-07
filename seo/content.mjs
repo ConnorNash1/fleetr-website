@@ -262,7 +262,7 @@ const cityPage = (c) => ({
         <button class="btn btn-primary" type="submit">Search ${c.short}</button>
       </form>
       <div id="listings" aria-live="polite"><p class="loading">Looking for companies in ${c.short}...</p></div>
-      <noscript><p class="note">Search all of fleetr.ai on the <a href="/">home page</a>.</p></noscript>
+      <p class="note"><a href="/#/search?${new URLSearchParams({ where: c.place, lat: c.lat.toFixed(5), lng: c.lng.toFixed(5) }).toString().replace(/&/g, "&amp;")}">See every car in ${c.short} on fleetr.ai</a></p>
     </div></section>`
     + band(`Picking up in ${c.short}`, cards(c.pickup, "grid-3 grid-2"))
     + band("How booking on fleetr.ai works", steps([
