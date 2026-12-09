@@ -1,7 +1,8 @@
 // fleetr.ai's static pages (Nov 17, SEO). Everything a reader or a search
 // engine needs is already in the HTML; this adds the parts that act:
 //   - Book a demo opens the form (Web3Forms, as on the home page's app);
-//   - a city page's search goes to the fleetr.ai search for that city;
+//   - a city page's search goes to the fleetr.ai search for that city, with
+//     the home page's Pickup and Return segments and calendar;
 //   - a city page lists the companies live there now, with their schema, or
 //     says more cars are coming and takes an email for updates.
 const SB_URL = "https://hzcatlecvwpqxedrzfog.supabase.co";
@@ -53,22 +54,160 @@ if (dialog) {
   });
 }
 
+// ── A city page's search (Dec 9) ──
+// The home page's date and time pickers (Calendar and the Pickup and Return
+// segments of SearchPill in app.js), copied so they look and work the same:
+// a two-month range with pickup and return times in one pop-up, opened from
+// either segment. The search goes to the home page's search for this city.
+function el(tag, props, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(props || {})) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k === "style" && typeof v === "object") Object.assign(e.style, v);
+    else if (k.startsWith("on") && typeof v === "function") e.addEventListener(k.slice(2).toLowerCase(), v);
+    else if (v === true) e.setAttribute(k, "");
+    else e.setAttribute(k, String(v));
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c instanceof Node ? c : String(c));
+  return e;
+}
+const fill = (e, ...kids) => { e.replaceChildren(); for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c instanceof Node ? c : String(c)); };
+const chevron = (d) => { const t = document.createElement("template"); t.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${d}"/></svg>`; return t.content.firstChild; };
+const pad2 = (n) => String(n).padStart(2, "0");
+const parseYmd = (s) => { const [y, m, d] = s.split("-").map(Number); return new Date(y, m - 1, d); };
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+const fmtDay = (s, withYear) => { const d = parseYmd(s); return `${DOW[d.getDay()]}, ${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}${withYear ? `, ${d.getFullYear()}` : ""}`; };
+const fmtTime = (t) => { const [hh, mm] = t.split(":").map(Number); return `${hh % 12 || 12}:${pad2(mm)} ${hh < 12 ? "AM" : "PM"}`; };
+const fmtShort = (s) => { const d = parseYmd(s); return `${MONTHS[d.getMonth()].slice(0, 3)} ${d.getDate()}`; };
+const TIMES = Array.from({ length: 48 }, (_, i) => `${pad2(Math.floor(i / 2))}:${i % 2 ? "30" : "00"}`);
+// Mirrors booking_days: every started 24 hours, with a 29-minute grace, at least one day.
+function rentalDays(pu, rt) {
+  const ms = (s) => { const [d, t] = s.split("T"); const [y, m, dd] = d.split("-").map(Number); const [hh, mi] = t.split(":").map(Number); return Date.UTC(y, m - 1, dd, hh, mi); };
+  return Math.max(1, Math.ceil((ms(rt) - ms(pu) - 29 * 60000) / 86400000));
+}
+const tripPu = (t) => `${t.puDate}T${t.puTime}`;
+const tripRt = (t) => `${t.rtDate}T${t.rtTime}`;
+
+function Calendar({ trip, focus, onChange, onDone }) {
+  const today = iso(new Date());
+  let view = parseYmd(trip.puDate || today);
+  view = new Date(view.getFullYear(), view.getMonth(), 1);
+  let picking = focus || "start";
+  const root = el("div", { class: "cal-pop", role: "dialog", "aria-label": "Choose dates" });
+  root.addEventListener("click", (e) => e.stopPropagation());
+
+  const month = (first) => {
+    const y = first.getFullYear(), m = first.getMonth();
+    const startDow = new Date(y, m, 1).getDay();
+    const count = new Date(y, m + 1, 0).getDate();
+    const cells = [];
+    for (let i = 0; i < startDow; i++) cells.push(el("span"));
+    for (let d = 1; d <= count; d++) {
+      const s = iso(new Date(y, m, d));
+      const past = s < today;
+      const isStart = s === trip.puDate, isEnd = s === trip.rtDate;
+      const inRange = trip.puDate && trip.rtDate && s > trip.puDate && s < trip.rtDate;
+      const cls = ["cal-day", isStart || isEnd ? "sel" : "", isStart ? "start" : "", isEnd ? "end" : "",
+                   isStart && trip.rtDate && trip.rtDate !== trip.puDate ? "has-end" : "", inRange ? "in" : ""].join(" ");
+      cells.push(el("button", {
+        type: "button", class: cls, disabled: past, "aria-label": fmtDay(s, true),
+        "aria-pressed": isStart || isEnd ? "true" : "false",
+        onclick: () => pick(s),
+      }, String(d)));
+    }
+    return el("div", { class: "cal-month" },
+      el("h4", null, `${MONTHS[m]} ${y}`),
+      el("div", { class: "cal-grid" }, DOW.map((d) => el("span", { class: "cal-dow" }, d.slice(0, 2))), cells));
+  };
+
+  const pick = (s) => {
+    if (picking === "start" || !trip.puDate || s < trip.puDate) {
+      trip.puDate = s;
+      if (trip.rtDate && trip.rtDate < s) trip.rtDate = null;
+      picking = "end";
+    } else {
+      trip.rtDate = s;
+      picking = "start";
+    }
+    onChange && onChange();
+    draw();
+  };
+
+  const timeSelect = (label, key) => el("label", null, label,
+    el("select", { class: "select", onchange: (e) => { trip[key] = e.target.value; onChange && onChange(); draw(); } },
+      TIMES.map((t) => el("option", { value: t, selected: trip[key] === t ? "selected" : null }, fmtTime(t)))));
+
+  const draw = () => {
+    const second = new Date(view.getFullYear(), view.getMonth() + 1, 1);
+    const atStart = view.getFullYear() === new Date().getFullYear() && view.getMonth() === new Date().getMonth();
+    const wide = window.matchMedia("(min-width: 744px)").matches;
+    const days = trip.puDate && trip.rtDate ? rentalDays(tripPu(trip), tripRt(trip)) : 0;
+    fill(root,
+      el("div", { class: "cal-head" },
+        el("button", { type: "button", class: "cal-nav", "aria-label": "Previous month", disabled: atStart,
+          onclick: () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); draw(); } }, chevron("M15 5l-7 7 7 7")),
+        el("span", { class: "cal-hint" }, picking === "start" ? "Choose your pickup date" : "Choose your return date"),
+        el("button", { type: "button", class: "cal-nav", "aria-label": "Next month",
+          onclick: () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); draw(); } }, chevron("M9 5l7 7-7 7"))),
+      el("div", { class: "cal-months" }, month(view), wide && month(second)),
+      el("div", { class: "cal-times" }, timeSelect("Pickup time", "puTime"), timeSelect("Return time", "rtTime")),
+      el("div", { class: "cal-foot" },
+        el("span", { class: "cal-hint" }, days ? `${days} day${days === 1 ? "" : "s"}` : "Times are the branch's local time"),
+        el("button", { type: "button", class: "btn btn-line", style: { padding: "9px 20px" }, onclick: () => onDone && onDone() }, "Done")));
+  };
+  draw();
+  root.setFocus = (f) => { picking = f; draw(); };
+  return root;
+}
+
+function citySearch(form, { place, lat, lng }) {
+  const root = form.parentElement;
+  const errorEl = root.querySelector(".search-error");
+  const puSeg = form.querySelector('[data-seg="start"]'), rtSeg = form.querySelector('[data-seg="end"]');
+  const puValue = form.querySelector('[data-value="start"]'), rtValue = form.querySelector('[data-value="end"]');
+  // The home page's default trip: tomorrow at 10:00 for three days.
+  const trip = { puDate: iso(addDays(1)), puTime: "10:00", rtDate: iso(addDays(4)), rtTime: "10:00" };
+  let cal = null, openSeg = null;
+  const paint = () => {
+    puValue.textContent = trip.puDate ? `${fmtShort(trip.puDate)}, ${fmtTime(trip.puTime)}` : "Add date";
+    puValue.classList.toggle("empty", !trip.puDate);
+    rtValue.textContent = trip.rtDate ? `${fmtShort(trip.rtDate)}, ${fmtTime(trip.rtTime)}` : "Add date";
+    rtValue.classList.toggle("empty", !trip.rtDate);
+  };
+  const close = () => {
+    if (cal) { cal.remove(); cal = null; }
+    if (openSeg) { openSeg.classList.remove("is-open"); openSeg.setAttribute("aria-expanded", "false"); openSeg = null; }
+  };
+  const open = (seg, focus) => {
+    if (openSeg) openSeg.classList.remove("is-open");
+    openSeg = seg; seg.classList.add("is-open"); seg.setAttribute("aria-expanded", "true");
+    if (!cal) {
+      cal = Calendar({ trip, focus, onChange: () => { paint(); errorEl.textContent = ""; }, onDone: close });
+      root.append(cal);
+    } else cal.setFocus(focus);
+  };
+  puSeg.addEventListener("click", (e) => { e.stopPropagation(); openSeg === puSeg ? close() : open(puSeg, "start"); });
+  rtSeg.addEventListener("click", (e) => { e.stopPropagation(); openSeg === rtSeg ? close() : open(rtSeg, "end"); });
+  form.addEventListener("submit", (e) => {
+    e.preventDefault();
+    if (!trip.puDate || !trip.rtDate) { errorEl.textContent = "Choose your pickup and return dates."; open(trip.puDate ? rtSeg : puSeg, trip.puDate ? "end" : "start"); return; }
+    if (tripRt(trip) <= tripPu(trip)) { errorEl.textContent = "Choose a return time after the pickup."; open(rtSeg, "end"); return; }
+    close();
+    const q = new URLSearchParams({ where: place, lat, lng, pu: tripPu(trip), rt: tripRt(trip) });
+    window.location.href = `/#/search?${q.toString()}`;
+  });
+  document.addEventListener("click", (e) => { if (cal && !root.contains(e.target)) close(); });
+  paint();
+}
+
 // ── A city page ──
 const city = document.querySelector("[data-city]");
 if (city) {
   const { city: slug, name, lat, lng, place } = city.dataset;
   const form = document.getElementById("find");
-  if (form) {
-    form.pu.value = form.pu.value || iso(addDays(1));
-    form.rt.value = form.rt.value || iso(addDays(4));
-    form.pu.min = iso(new Date());
-    form.addEventListener("change", () => { if (form.rt.value <= form.pu.value) { const d = new Date(`${form.pu.value}T12:00:00`); d.setDate(d.getDate() + 1); form.rt.value = iso(d); } });
-    form.addEventListener("submit", (e) => {
-      e.preventDefault();
-      const q = new URLSearchParams({ where: place, lat, lng, pu: `${form.pu.value}T${form.put.value || "10:00"}`, rt: `${form.rt.value}T${form.rtt.value || "10:00"}` });
-      window.location.href = `/#/search?${q.toString()}`;
-    });
-  }
+  if (form) citySearch(form, { place, lat, lng });
   const out = document.getElementById("listings");
   const pu = `${iso(addDays(1))} 10:00`, rt = `${iso(addDays(4))} 10:00`;
   rpc("public_search_near", { p_lat: Number(lat), p_lng: Number(lng), p_place: place, p_pickup: pu, p_return: rt, p_categories: null })
