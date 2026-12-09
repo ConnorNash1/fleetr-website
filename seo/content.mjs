@@ -254,22 +254,23 @@ const cityPage = (c) => ({
       <span class="kicker">${c.province}</span>
       <h1>Car rental in ${c.short}</h1>
       <p class="lead">${c.lead}</p>
-      <form class="find" id="find" aria-label="Search for a car in ${c.short}">
-        <label class="field"><span>Pickup date</span><input class="input" type="date" name="pu" required></label>
-        <label class="field"><span>Time</span><input class="input" type="time" name="put" value="10:00" step="900"></label>
-        <label class="field"><span>Return date</span><input class="input" type="date" name="rt" required></label>
-        <label class="field"><span>Time</span><input class="input" type="time" name="rtt" value="10:00" step="900"></label>
-        <button class="btn btn-primary" type="submit">Search ${c.short}</button>
-      </form>
+      <div class="search" id="find-search">
+        <form class="search-pill" id="find" role="search" aria-label="Search for a car in ${c.short}">
+          <button type="button" class="seg" data-seg="start" aria-haspopup="dialog" aria-expanded="false"><span class="seg-label">Pickup</span><span class="seg-value empty" data-value="start">Add date</span></button>
+          <button type="button" class="seg" data-seg="end" aria-haspopup="dialog" aria-expanded="false"><span class="seg-label">Return</span><span class="seg-value empty" data-value="end">Add date</span></button>
+          <button type="submit" class="search-go" aria-label="Search ${c.short}"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg><span class="go-text">Search</span></button>
+        </form>
+        <div class="search-error" role="alert"></div>
+      </div>
       <div id="listings" aria-live="polite"><p class="loading">Looking for companies in ${c.short}...</p></div>
       <p class="note"><a href="/#/search?${new URLSearchParams({ where: c.place, lat: c.lat.toFixed(5), lng: c.lng.toFixed(5) }).toString().replace(/&/g, "&amp;")}">See every car in ${c.short} on fleetr.ai</a></p>
     </div></section>`
     + band(`Picking up in ${c.short}`, cards(c.pickup, "grid-3 grid-2"))
     + band("How booking on fleetr.ai works", steps([
-      ["Search your dates", `Pick your dates above. fleetr.ai shows companies with cars free in ${c.short} for exactly those days, with the total before tax.`],
-      ["Book in minutes", "Choose a car and any coverages, then confirm your mobile number with a text code. You won't be charged when you book."],
-      ["Check in on your phone", "Your confirmation text has a check-in link. At pickup you scan your license, photograph the car and sign, which takes a few minutes."],
-      ["Pay at pickup", "Pay the company directly when you pick up. Some companies let you save a card ahead of time. Cancel free before pickup from the link in your text."],
+      ["Search your dates", `Pick your dates above. fleetr.ai shows companies in ${c.short} with cars free for your dates, with the total before tax.`],
+      ["Book in minutes", "Choose a car and any coverages, then confirm your mobile number with a text code. Nothing is charged when you book."],
+      ["Check in on your phone", "Your confirmation text has a check-in link. You scan your driver's licence, photograph the car and sign on your phone, which takes a few minutes."],
+      ["Paying and cancelling", "Companies that take cards through fleetr hold the estimate and any deposit on your card at check-in, then charge the final total when you return the car. Cancel free before pickup from the link in your text."],
     ]))
     + band(`What to know before you drive in ${c.short}`, prose(c.know))
     + band("Other cities", `<div class="grid-3">${CITIES.filter((x) => x.slug !== c.slug).map((x) => `<a class="card" href="/car-rental/${x.slug}/"><h3>Car rental ${x.short}</h3><p>${x.teaser}</p><span class="more">See ${x.short}</span></a>`).join("")}</div>`),
@@ -279,23 +280,23 @@ const CITIES = [
   {
     slug: "st-johns", short: "St. John's", name: "St. John's", province: "Newfoundland and Labrador", place: "St. John's, Newfoundland and Labrador",
     lat: 47.5615, lng: -52.7126, keyword: "car rental st. john's",
-    description: "Car rental in St. John's, NL from local companies, downtown or near St. John's International Airport (YYT). Book in minutes and pay at pickup.",
+    description: "Car rental in St. John's, NL from local companies, downtown or near St. John's International Airport (YYT). See real availability and book in minutes.",
     teaser: "Downtown, near the airport, and the Avalon Peninsula.",
-    lead: "Rent a car from local St. John's companies, for a week on the Avalon or while yours is in the shop. See real availability for your dates, book in minutes and pay when you pick up.",
+    lead: "Rent a car from local St. John's companies, for a week on the Avalon or while yours is in the shop. See real availability for your dates, book in minutes and check in on your phone.",
     pickup: [
-      ["Near St. John's International Airport (YYT)", "The airport is about 10 to 15 minutes from downtown by car. Some companies meet you at the airport or nearby; each listing says whether it offers airport pickup."],
+      ["Near St. John's International Airport (YYT)", "The airport is about 10 to 15 minutes from downtown by car. Some companies offer a free airport ride, picking you up at YYT or covering your taxi or Uber to them, and their listings show it."],
       ["Downtown and the east end", "Companies in town are handy if you're staying downtown, near Water Street, or swapping cars while your own is being repaired."],
-      ["Opening hours matter", "Local branches keep their own hours, often closed or short on Sundays. Your pickup and return need to fall inside them; fleetr.ai only offers times that work."],
-      ["Winter tires", "From late fall to spring, ask for a car with winter tires. Each company lists which of its cars have them."],
+      ["Opening hours matter", "Local branches keep their own hours, often closed or short on Sundays. If a company is closed at your times, fleetr.ai shows it at the nearest times it's open. Some offer a key drop for returns after hours."],
+      ["Winter tires", "From late fall to spring, ask the company before pickup whether your car will have winter tires. Listings on fleetr.ai don't show which cars have them."],
     ],
     know: `<p><strong>Plan for the weather.</strong> St. John's weather changes fast, with fog, wind and snow from November into April. Leave extra time, and keep the headlights on in fog.</p>
       <p><strong>Watch for moose.</strong> Outside the city, especially on the Trans-Canada Highway and rural roads at dawn and dusk, moose are a real hazard. Slow down after dark.</p>
       <p><strong>Day trips.</strong> Signal Hill and Quidi Vidi are minutes from downtown, Cape Spear (the most easterly point in North America) is about 20 minutes away, and the Irish Loop and Witless Bay make a full day. Gros Morne is a long drive across the island, so plan an overnight.</p>
-      <p><strong>Bring your license and a card.</strong> You'll need a valid driver's license, and most companies take a credit card for the rental and any deposit. Each listing shows its minimum age and the payment methods it takes.</p>`,
+      <p><strong>Bring your licence.</strong> You'll need a valid driver's licence. Each company's page on fleetr.ai shows its minimum age, the payment methods it takes and any deposit it holds at pickup.</p>`,
     faq: [
-      ["How old do you have to be to rent a car in St. John's?", "It depends on the company. Many set the minimum at 21 or 25. Each listing on fleetr.ai shows its minimum age before you book."],
-      ["Can I pick up a rental car at St. John's airport?", "Some local companies offer airport pickup, and others are a short drive away. Each listing says whether it picks up at the airport."],
-      ["Do I pay when I book?", "No. Booking on fleetr.ai doesn't charge you. You pay the rental company at pickup, and you can cancel free before then."],
+      ["How old do you have to be to rent a car in St. John's?", "It depends on the company. Every company on fleetr.ai sets its own minimum age, and its page shows it before you book."],
+      ["Can I pick up a rental car at St. John's airport?", "Some local companies offer a free airport ride: they pick you up at YYT or cover your taxi or Uber to their branch. Listings that offer one show it."],
+      ["Do I pay when I book?", "No. Booking on fleetr.ai doesn't charge you. Companies that take cards through fleetr hold the estimate and any deposit at check-in and charge the final total when you return the car. You can cancel free before pickup."],
     ],
   },
   {
