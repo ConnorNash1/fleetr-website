@@ -1348,7 +1348,7 @@ function branchView(id, res, trip, q) {
         qte.taxLines.length ? qte.taxLines.map((t) => line(t.label, money(t.amount, true))) : line("Tax", "None")),
       h("div", { class: "bb-total" }, totalPrice(qte.total, qte.savings, true)),
       h("button", { type: "button", class: "btn btn-primary btn-block", onclick: reserve }, "Reserve"),
-      h("p", { class: "bb-note" }, "You won't be charged now. Pay at pickup."));
+      h("p", { class: "bb-note" }, "Nothing is charged when you book. Companies that take cards through fleetr hold the estimate and any deposit at check-in and charge the final total when you return the car. Companies that don't take cards through fleetr are paid directly."));
     set(bar,
       h("div", null, totalPrice(qte.total, qte.savings, true), h("small", null, `${chosen.name} · ${cDays} day${cDays === 1 ? "" : "s"}`)),
       h("button", { type: "button", class: "btn btn-primary", onclick: reserve }, "Reserve"));
@@ -1477,7 +1477,7 @@ function checkoutView(id, b, cls, trip, days, backHref) {
         h("div", null, h("small", null, "Pickup"), fmtDay(trip.puDate), h("br"), fmtTime(trip.puTime)),
         h("div", null, h("small", null, "Return"), fmtDay(trip.rtDate), h("br"), fmtTime(trip.rtTime))),
       quoteLines(quote(cls, days, accepted(), taxes)),
-      h("p", { class: "bb-note" }, "You won't be charged now. Pay at pickup."));
+      h("p", { class: "bb-note" }, "Nothing is charged when you book. Companies that take cards through fleetr hold the estimate and any deposit at check-in and charge the final total when you return the car. Companies that don't take cards through fleetr are paid directly."));
   };
   drawSummary();
 
@@ -1828,7 +1828,7 @@ function ConfirmedPage() {
         h("div", null, h("small", null, "Pickup"), fmtDay(c.trip.puDate), h("br"), fmtTime(c.trip.puTime)),
         h("div", null, h("small", null, "Return"), fmtDay(c.trip.rtDate), h("br"), fmtTime(c.trip.rtTime))),
       quoteLines({ lines: c.lines, rentalCount: c.rentalCount, taxLines: c.taxLines || [], total: c.total, savings: c.savings || 0 }),
-      h("p", { class: "bb-note" }, "You won't be charged now. Pay at pickup."))));
+      h("p", { class: "bb-note" }, "Nothing is charged when you book. Companies that take cards through fleetr hold the estimate and any deposit at check-in and charge the final total when you return the car. Companies that don't take cards through fleetr are paid directly."))));
 }
 
 // ─── For Rental Companies, For Dealerships ───────────────────────────────────
@@ -2461,13 +2461,14 @@ const LEGAL = {
   },
   terms: {
     title: "Terms of Use",
+    updated: "December 2026",
     intro: ["These terms apply when you search for or book a vehicle on fleetr.ai or use the fleetr check-in app. fleetr is operated by fleetr Technologies Corp. in St. John's, Newfoundland and Labrador, Canada. By booking or checking in, you agree to these terms."],
     sections: [
       ["What fleetr is", [
         "fleetr is a booking and check-in platform. The vehicles listed on fleetr.ai belong to independent rental companies and dealerships. When you book, your reservation and rental agreement are with that company, not with fleetr. The rental company sets its own rates, coverages, rules, requirements and rental terms, and is responsible for the vehicle and your rental.",
       ]],
       ["Booking", [
-        "Prices shown are set by the rental company and shown before tax. Nothing is charged online. You pay the rental company at pickup, under its payment terms.",
+        "Prices shown are set by the rental company and shown before tax. Nothing is charged when you book. Companies that take cards through fleetr hold the estimate and any deposit on your card at check-in, then charge the final total when you return the car. Companies that don't take cards through fleetr are paid directly, under their payment terms.",
         "You must give accurate information and a mobile number you control. We verify it with a texted code.",
         "The rental company may require you to meet its own conditions at pickup, such as age, a valid driver's license and a payment method, and may refuse a rental if you don't.",
         "Your booking is confirmed by text with a reservation code and a check-in link.",
@@ -2516,7 +2517,7 @@ function LegalPage(kind) {
   return h("div", { class: "wrap" },
     h("article", { class: "legal" },
       h("h1", null, doc.title),
-      h("p", { class: "legal-updated" }, "Last updated: October 2026"),
+      h("p", { class: "legal-updated" }, `Last updated: ${doc.updated || "October 2026"}`),
       doc.intro.map(legalLine),
       doc.sections.map(([heading, lines]) => h("section", null, h("h2", null, heading), lines.map(legalLine)))));
 }
